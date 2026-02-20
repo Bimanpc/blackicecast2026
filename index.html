@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI LLM Icecast Web Radio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #05060a;
+      --card: #111827;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --danger: #f97373;
+      --radius: 10px;
+      --shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+      --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #0f172a 0, #020617 55%, #000 100%);
+      color: var(--text);
+      font-family: var(--font);
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1100px;
+      padding: 24px;
+    }
+
+    .shell {
+      background: linear-gradient(135deg, #020617 0, #020617 40%, #0b1120 100%);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr);
+      gap: 0;
+      overflow: hidden;
+    }
+
+    @media (max-width: 900px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pane {
+      padding: 24px 26px;
+    }
+
+    .pane.left {
+      border-right: 1px solid rgba(15, 23, 42, 0.9);
+      background: radial-gradient(circle at top left, #0b1120 0, #020617 55%);
+    }
+
+    @media (max-width: 900px) {
+      .pane.left {
+        border-right: none;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.9);
+      }
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .title {
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      color: var(--muted);
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #f97316;
+      box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.15);
+    }
+
+    .status-dot.live {
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.18);
+    }
+
+    .status-text {
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+    }
+
+    .stream-card {
+      margin-top: 10px;
+      padding: 16px 14px;
+      border-radius: 16px;
+      background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.12), rgba(15, 23, 42, 0.9));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+    }
+
+    .cover {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: conic-gradient(from 180deg, #38bdf8, #22c55e, #a855f7, #f97316, #38bdf8);
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cover-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      background: radial-gradient(circle at 30% 0, #0f172a 0, #020617 60%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #38bdf8;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .stream-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stream-name {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .stream-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .stream-extra {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .chip {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    .controls {
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: none;
+      outline: none;
+      cursor: pointer;
+      border-radius: 999px;
+      padding: 9px 18px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #0b1120;
+      box-shadow: 0 10px 25px rgba(56, 189, 248, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 30px rgba(56, 189, 248, 0.45);
+      background: #0ea5e9;
+    }
+
+    .btn:active {
+      transform: translateY(0);
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .btn.secondary {
+      background: rgba(15, 23, 42, 0.95);
+      color: var(--muted);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      box-shadow: none;
+    }
+
+    .btn.secondary:hover {
+      background: rgba(15, 23, 42, 1);
+      color: var(--text);
+    }
+
+    .btn.danger {
+      background: rgba(248, 113, 113, 0.12);
+      color: var(--danger);
+      border: 1px solid rgba(248, 113, 113, 0.7);
+      box-shadow: none;
+    }
+
+    .btn.danger:hover {
+      background: rgba(248, 113, 113, 0.18);
+    }
+
+    .icon {
+      font-size: 1rem;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+    }
+
+    .input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5);
+    }
+
+    .small {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .now-playing {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px dashed rgba(148, 163, 184, 0.5);
+      font-size: 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .now-playing-label {
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .now-playing-value {
+      font-weight: 500;
+    }
+
+    .now-playing-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .audio-hidden {
+      display: none;
+    }
+
+    /* Right pane: AI / LLM */
+
+    .ai-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .ai-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ai-chip {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      color: var(--muted);
+    }
+
+    .ai-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 100%;
+    }
+
+    .ai-messages {
+      flex: 1;
+      min-height: 180px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), rgba(15, 23, 42, 0.95));
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      font-size: 0.8rem;
+    }
+
+    .msg {
+      margin-bottom: 8px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .msg:last-child {
+      margin-bottom: 0;
+    }
+
+    .msg-role {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      min-width: 52px;
+    }
+
+    .msg-bubble {
+      padding: 6px 9px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      flex: 1;
+      white-space: pre-wrap;
+    }
+
+    .msg.user .msg-bubble {
+      border-color: rgba(56, 189, 248, 0.7);
+      background: rgba(15, 23, 42, 0.95);
+    }
+
+    .msg.system .msg-bubble {
+      font-style: italic;
+      color: var(--muted);
+    }
+
+    .ai-input-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .ai-input {
+      flex: 1;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      font-size: 0.8rem;
+      padding: 8px 12px;
+      outline: none;
+    }
+
+    .ai-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5);
+    }
+
+    .ai-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .ai-footer span {
+      opacity: 0.9;
+    }
+
+    .linkish {
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .tagline {
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="shell">
+    <!-- LEFT: ICECAST PLAYER -->
+    <div class="pane left">
+      <div class="header">
+        <div class="title-block">
+          <div class="title">
+            AI LLM Web Radio
+            <span class="badge">ICECAST · HTML5</span>
+          </div>
+          <div class="subtitle">
+            Single‑file, LLM‑aware Icecast player. Point it to your stream & backend and ship.
+          </div>
+        </div>
+        <div class="status-pill" id="status-pill">
+          <span class="status-dot" id="status-dot"></span>
+          <span class="status-text" id="status-text">Idle</span>
+        </div>
+      </div>
+
+      <div class="stream-card">
+        <div class="cover">
+          <div class="cover-inner">FM</div>
+        </div>
+        <div class="stream-meta">
+          <div class="stream-name" id="stream-name">My Icecast Station</div>
+          <div class="stream-desc" id="stream-desc">
+            Drop‑in HTML client for your Icecast mountpoint with AI‑powered metadata chat.
+          </div>
+          <div class="stream-extra">
+            <span class="chip" id="codec-chip">Codec: Auto</span>
+            <span class="chip" id="bitrate-chip">Bitrate: Unknown</span>
+            <span class="chip" id="listeners-chip">Listeners: —</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="row">
+          <button class="btn" id="play-btn">
+            <span class="icon" id="play-icon">▶</span>
+            <span id="play-label">Play</span>
+          </button>
+          <button class="btn secondary" id="stop-btn">
+            <span class="icon">■</span>
+            Stop
+          </button>
+          <button class="btn secondary" id="mute-btn">
+            <span class="icon" id="mute-icon">🔊</span>
+            <span id="mute-label">Mute</span>
+          </button>
+        </div>
+
+        <div class="row">
+          <div class="field-group">
+            <label class="label" for="stream-url">Icecast stream URL</label>
+            <input
+              id="stream-url"
+              class="input"
+              type="text"
+              spellcheck="false"
+              value="https://your-icecast-host:8000/stream"
+            />
+            <div class="small">
+              Example: <code>http://host:8000/mount.ogg</code> or <code>/radio.mp3</code> (same origin).
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field-group">
+            <label class="label" for="meta-url">Metadata / status JSON URL</label>
+            <input
+              id="meta-url"
+              class="input"
+              type="text"
+              spellcheck="false"
+              value=""
+              placeholder="Optional: e.g. /api/icecast-status"
+            />
+            <div class="small">
+              Expected JSON: <code>{ "title": "...", "artist": "...", "listeners": 12, "bitrate": 128 }</code>
+            </div>
+          </div>
+        </div>
+
+        <div class="now-playing" id="now-playing">
+          <div class="now-playing-label">Now playing</div>
+          <div class="now-playing-value" id="np-title">—</div>
+          <div class="now-playing-meta" id="np-meta">No metadata yet.</div>
+        </div>
+      </div>
+
+      <!-- Hidden audio element -->
+      <audio id="audio" class="audio-hidden" crossorigin="anonymous"></audio>
+    </div>
+
+    <!-- RIGHT: AI / LLM PANEL -->
+    <div class="pane right">
+      <div class="ai-header">
+        <div class="ai-title">
+          AI Station Assistant
+          <span class="ai-chip">LLM‑READY</span>
+        </div>
+        <div class="small">
+          Backend: <span id="backend-label">/api/llm</span>
+        </div>
+      </div>
+
+      <div class="ai-body">
+        <div class="ai-messages" id="ai-messages">
+          <div class="msg system">
+            <div class="msg-role">SYSTEM</div>
+            <div class="msg-bubble">
+              This panel is wired for an LLM backend. Ask about the current track, station schedule, or anything else.
+            </div>
+          </div>
+        </div>
+
+        <div class="ai-input-row">
+          <input
+            id="ai-input"
+            class="ai-input"
+            type="text"
+            placeholder="Ask the DJ bot: “Who is performing this track?”"
+          />
+          <button class="btn secondary" id="ai-send-btn">
+            <span class="icon">➤</span>
+            Ask
+          </button>
+        </div>
+
+        <div class="ai-footer">
+          <span>
+            POST JSON to <code>/api/llm</code>:
+            <span class="linkish" id="show-contract">view contract</span>
+          </span>
+          <span id="ai-status">Idle</span>
+        </div>
+
+        <div class="tagline">
+          Wire this to any LLM (local or remote). No telemetry, no tracking—just your stream and your model.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // -----------------------------
+  // BASIC ICECAST PLAYER WIRING
+  // -----------------------------
+  const audioEl = document.getElementById("audio");
+  const playBtn = document.getElementById("play-btn");
+  const playIcon = document.getElementById("play-icon");
+  const playLabel = document.getElementById("play-label");
+  const stopBtn = document.getElementById("stop-btn");
+  const muteBtn = document.getElementById("mute-btn");
+  const muteIcon = document.getElementById("mute-icon");
+  const muteLabel = document.getElementById("mute-label");
+  const streamUrlInput = document.getElementById("stream-url");
+  const metaUrlInput = document.getElementById("meta-url");
+  const statusDot = document.getElementById("status-dot");
+  const statusText = document.getElementById("status-text");
+  const npTitle = document.getElementById("np-title");
+  const npMeta = document.getElementById("np-meta");
+  const codecChip = document.getElementById("codec-chip");
+  const bitrateChip = document.getElementById("bitrate-chip");
+  const listenersChip = document.getElementById("listeners-chip");
+
+  let isPlaying = false;
+  let metaTimer = null;
+
+  function setStatus(state, message) {
+    // state: "idle" | "connecting" | "live" | "error"
+    statusDot.classList.remove("live");
+    statusDot.style.background = "#f97316";
+    statusDot.style.boxShadow = "0 0 0 4px rgba(248, 113, 113, 0.15)";
+
+    if (state === "live") {
+      statusDot.classList.add("live");
+    } else if (state === "error") {
+      statusDot.style.background = "#f97373";
+      statusDot.style.boxShadow = "0 0 0 4px rgba(248, 113, 113, 0.25)";
+    }
+
+    statusText.textContent = message;
+  }
+
+  function startMetaPolling() {
+    stopMetaPolling();
+    const url = metaUrlInput.value.trim();
+    if (!url) return;
+
+    const poll = async () => {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        const title = data.title || data.song || data.now_playing || "Unknown title";
+        const artist = data.artist || data.artist_name || "";
+        const listeners = data.listeners ?? data.listener_count;
+        const bitrate = data.bitrate ?? data.bitrate_kbps;
+        const codec = data.codec || data.format || "";
+
+        npTitle.textContent = title;
+        npMeta.textContent = artist ? `${artist}` : "No artist metadata.";
+        if (typeof listeners === "number") {
+          listenersChip.textContent = "Listeners: " + listeners;
+        }
+        if (typeof bitrate === "number") {
+          bitrateChip.textContent = "Bitrate: " + bitrate + " kbps";
+        }
+        if (codec) {
+          codecChip.textContent = "Codec: " + codec;
+        }
+      } catch (err) {
+        // Silent metadata failure; keep last known values
+      }
+    };
+
+    poll();
+    metaTimer = setInterval(poll, 5000);
+  }
+
+  function stopMetaPolling() {
+    if (metaTimer) {
+      clearInterval(metaTimer);
+      metaTimer = null;
+    }
+  }
+
+  async function playStream() {
+    const url = streamUrlInput.value.trim();
+    if (!url) {
+      alert("Set an Icecast stream URL first.");
+      return;
+    }
+
+    if (audioEl.src !== url) {
+      audioEl.src = url;
+    }
+
+    setStatus("connecting", "Connecting…");
+    try {
+      await audioEl.play();
+      isPlaying = true;
+      playIcon.textContent = "⏸";
+      playLabel.textContent = "Pause";
+      setStatus("live", "Live");
+      startMetaPolling();
+    } catch (err) {
+      console.error(err);
+      setStatus("error", "Playback failed");
+      alert("Could not start playback. Check CORS, stream URL, and codec support.");
+    }
+  }
+
+  function pauseStream() {
+    audioEl.pause();
+    isPlaying = false;
+    playIcon.textContent = "▶";
+    playLabel.textContent = "Play";
+    setStatus("idle", "Paused");
+  }
+
+  function stopStream() {
+    audioEl.pause();
+    audioEl.removeAttribute("src");
+    audioEl.load();
+    isPlaying = false;
+    playIcon.textContent = "▶";
+    playLabel.textContent = "Play";
+    setStatus("idle", "Stopped");
+    stopMetaPolling();
+  }
+
+  function toggleMute() {
+    audioEl.muted = !audioEl.muted;
+    if (audioEl.muted) {
+      muteIcon.textContent = "🔈";
+      muteLabel.textContent = "Unmute";
+    } else {
+      muteIcon.textContent = "🔊";
+      muteLabel.textContent = "Mute";
+    }
+  }
+
+  playBtn.addEventListener("click", () => {
+    if (!isPlaying) {
+      playStream();
+    } else {
+      pauseStream();
+    }
+  });
+
+  stopBtn.addEventListener("click", stopStream);
+  muteBtn.addEventListener("click", toggleMute);
+
+  audioEl.addEventListener("playing", () => {
+    setStatus("live", "Live");
+  });
+
+  audioEl.addEventListener("error", () => {
+    setStatus("error", "Stream error");
+  });
+
+  // -----------------------------
+  // AI / LLM PANEL WIRING
+  // -----------------------------
+  const aiMessagesEl = document.getElementById("ai-messages");
+  const aiInputEl = document.getElementById("ai-input");
+  const aiSendBtn = document.getElementById("ai-send-btn");
+  const aiStatusEl = document.getElementById("ai-status");
+  const showContractEl = document.getElementById("show-contract");
+  const backendLabelEl = document.getElementById("backend-label");
+
+  const LLM_ENDPOINT = "/api/llm"; // Change to your backend route
+  backendLabelEl.textContent = LLM_ENDPOINT;
+
+  function appendMessage(role, text) {
+    const msg = document.createElement("div");
+    msg.className = "msg " + role;
+
+    const roleEl = document.createElement("div");
+    roleEl.className = "msg-role";
+    roleEl.textContent = role.toUpperCase();
+
+    const bubble = document.createElement("div");
+    bubble.className = "msg-bubble";
+    bubble.textContent = text;
+
+    msg.appendChild(roleEl);
+    msg.appendChild(bubble);
+    aiMessagesEl.appendChild(msg);
+    aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
+  }
+
+  function setAIStatus(text) {
+    aiStatusEl.textContent = text;
+  }
+
+  async function sendToLLM(prompt) {
+    setAIStatus("Thinking…");
+    appendMessage("user", prompt);
+
+    // Minimal contract: POST JSON { prompt, nowPlaying, meta }
+    const payload = {
+      prompt,
+      nowPlaying: {
+        title: npTitle.textContent || null,
+        meta: npMeta.textContent || null
+      },
+      stream: {
+        url: streamUrlInput.value.trim() || null,
+        metaUrl: metaUrlInput.value.trim() || null
+      }
+    };
+
+    try {
+      const res = await fetch(LLM_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        throw new Error("HTTP " + res.status);
+      }
+
+      // Expect JSON: { reply: "..." } or text/plain
+      const contentType = res.headers.get("content-type") || "";
+      let replyText = "";
+
+      if (contentType.includes("application/json")) {
+        const data = await res.json();
+        replyText = data.reply || JSON.stringify(data, null, 2);
+      } else {
+        replyText = await res.text();
+      }
+
+      appendMessage("assistant", replyText);
+      setAIStatus("Idle");
+    } catch (err) {
+      console.error(err);
+      appendMessage("assistant", "Error talking to LLM backend: " + err.message);
+      setAIStatus("Error");
+    }
+  }
+
+  aiSendBtn.addEventListener("click", () => {
+    const prompt = aiInputEl.value.trim();
+    if (!prompt) return;
+    aiInputEl.value = "";
+    sendToLLM(prompt);
+  });
+
+  aiInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      aiSendBtn.click();
+    }
+  });
+
+  showContractEl.addEventListener("click", () => {
+    const example = {
+      method: "POST",
+      url: LLM_ENDPOINT,
+      headers: { "Content-Type": "application/json" },
+      body: {
+        prompt: "Who is performing this track?",
+        nowPlaying: {
+          title: "Song title from metadata",
+          meta: "Artist name or extra info"
+        },
+        stream: {
+          url: "http://your-icecast:8000/stream",
+          metaUrl: "/api/icecast-status"
+        }
+      },
+      expectedResponse: {
+        reply: "Natural language answer from your LLM."
+      }
+    };
+    const pretty = JSON.stringify(example, null, 2);
+    appendMessage("system", "LLM backend contract:\n" + pretty);
+  });
+
+  // Optional: initial hint
+  setStatus("idle", "Idle");
+</script>
+</body>
+</html>
